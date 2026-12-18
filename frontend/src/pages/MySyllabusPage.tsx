@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useAuth } from '@clerk/clerk-react'
+import { useAuth } from "@clerk/react"
 import {
   AlertCircle,
   BookOpen,
@@ -808,10 +808,10 @@ export function MySyllabusPage() {
 
               {topic.subtopics.length > 0 && renderTreeTopics(topic.subtopics, depth + 1)}
             </li>
-          )
+          );
         })}
       </ul>
-    )
+    );
   }
 
   if (loadingSubjects) {
@@ -1631,5 +1631,5 @@ export function MySyllabusPage() {
         </DialogContent>
       </Dialog>
     </div>
-  )
+  );
 }

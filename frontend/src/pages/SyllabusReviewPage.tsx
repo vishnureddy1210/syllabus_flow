@@ -6,7 +6,7 @@ import {
   type DragEvent,
 } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { useAuth } from '@clerk/clerk-react'
+import { useAuth } from "@clerk/react"
 import {
   AlertCircle,
   AlertTriangle,
@@ -1288,5 +1288,5 @@ export function SyllabusReviewPage() {
         </DialogContent>
       </Dialog>
     </div>
-  )
+  );
 }

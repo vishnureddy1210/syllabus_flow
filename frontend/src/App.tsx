@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { ClerkProvider, RedirectToSignIn, SignIn, SignUp, SignedIn, SignedOut } from '@clerk/clerk-react'
+import { ClerkProvider, RedirectToSignIn, SignIn, SignUp, Show } from "@clerk/react";
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { ThemeProvider } from './context/ThemeContext'
 import { AppLayout } from './layouts/AppLayout'
@@ -46,7 +46,7 @@ const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY
 function ProtectedApp() {
   return (
     <>
-      <SignedIn>
+      <Show when="signed-in">
         <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route path="/" element={<AppLayout />}>
@@ -62,12 +62,12 @@ function ProtectedApp() {
             </Route>
           </Routes>
         </Suspense>
-      </SignedIn>
-      <SignedOut>
+      </Show>
+      <Show when="signed-out">
         <RedirectToSignIn />
-      </SignedOut>
+      </Show>
     </>
-  )
+  );
 }
 
 export function App() {

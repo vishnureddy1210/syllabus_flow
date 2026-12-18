@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { useAuth } from '@clerk/clerk-react'
+import { useAuth } from "@clerk/react"
 import {
   AlertCircle,
   Calendar,

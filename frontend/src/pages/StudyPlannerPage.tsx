@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useAuth } from '@clerk/clerk-react'
+import { useAuth } from "@clerk/react"
 import {
   AlertCircle,
   AlertTriangle,
@@ -90,7 +90,7 @@ function getSessionStatusVariant(
 }
 
 function formatStatusLabel(status: string): string {
-  return status.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+  return status.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 export function StudyPlannerPage() {

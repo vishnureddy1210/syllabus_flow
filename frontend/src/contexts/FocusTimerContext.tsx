@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { useAuth } from '@clerk/clerk-react'
+import { useAuth } from "@clerk/react"
 import { invalidateCache } from '../lib/swrCache'
 import { plannerService } from '../services/planner'
 

@@ -8,7 +8,7 @@ import {
   type DragEvent,
 } from 'react'
 import { Link } from 'react-router-dom'
-import { useAuth } from '@clerk/clerk-react'
+import { useAuth } from "@clerk/react"
 import {
   AlertCircle,
   CheckCircle2,

@@ -1,26 +1,62 @@
 # SyllabusFlow
 
-SyllabusFlow is an AI-powered academic syllabus parser, study planner, and progress tracker. Students upload course syllabi (PDF, DOCX, DOC, PNG, JPEG), review extracted unit/chapter/topic hierarchies side-by-side with the original document, track topic mastery and personal notes, generate weighted study schedules around exam dates, manage spaced revisions, and export CSV/PDF progress reports.
+SyllabusFlow is an AI-powered academic syllabus parser, study planner, and progress tracker designed to turn static, messy course syllabi into an interactive, structured, and measurable study system.
+
+## Why SyllabusFlow Exists (Main Purpose)
+
+Most students receive syllabi as static PDFs, Word documents, or scanned images—making it tedious to break courses down into trackable topics, plan study time around exams, or remember what needs revision.
+
+SyllabusFlow eliminates manual setup by:
+- Automatically extracting the exact **Subject → Unit → Chapter → Topic → Subtopic** hierarchy from uploaded syllabus files.
+- Letting students review and verify every extracted item side-by-side with the original document before confirming.
+- Turning that verified syllabus into a living workspace for daily progress tracking, weighted exam planning, spaced repetition, focused study sessions, AI-assisted revision, and shareable course templates.
+
+## Common Uses
+
+- **Semester Course Management**: Organize multiple subjects across academic years and semesters with strict completion accounting (`needs_revision` never falsely inflates completion %).
+- **Competitive Exam Preparation**: Import large multi-page exam syllabi, prioritize high-difficulty topics, generate weighted daily/weekly study schedules, and catch up automatically when behind.
+- **Active Recall & Spaced Repetition**: Review topics with adaptive SM-2 recall ratings (`Hard`, `Good`, `Easy`) that dynamically adjust next review intervals.
+- **Focused Study & Time Tracking**: Run persistent Pomodoro (25m), Deep Work (50m), or custom focus timers attached to any topic to log actual study minutes without altering topic completion status.
+- **AI-Assisted Revision**: Generate concise topic cheat-sheets (saveable straight to personal notes) and interactive 5-question multiple-choice self-tests with explanations.
+- **Peer & Study Group Sharing**: Publish sanitized, read-only syllabus template links (with zero personal notes or progress leaked) that classmates can clone into their own workspace in one click.
+- **Reporting & Calendar Sync**: Export progress reports as sanitized CSV or formal PDF files, and export upcoming exams and planned study sessions as RFC 5545 `.ics` calendar files.
 
 ## Core Features
 
-- **Document Processing Pipeline**: Magic-byte and ZIP-bomb validation, PyMuPDF digital extraction, selective 300-DPI Tesseract OCR for scanned pages, `python-docx` extraction, and headless LibreOffice `.doc` conversion.
+- **Document Processing Pipeline**: Magic-byte and ZIP-bomb validation, PyMuPDF digital PDF extraction, selective 300-DPI Tesseract OCR for scanned pages, `python-docx` parsing, and isolated headless LibreOffice `.doc` conversion.
 - **Gemini Structured AI Extraction**: Page-anchored (`[PAGE N]`) chunking with per-chunk checkpointing, deterministic boundary reconciliation, duplicate flagging, and an advisory completeness auditor.
-- **Split-Screen Syllabus Review**: Interactive tree editor (inline rename, drag-and-drop & Up/Down reorder, transactional move, soft-delete batch & ancestor restore) paired with a live signed-URL document preview.
-- **Topic Tracker & Global Search**: Strict completion accounting, status history, priority/difficulty/time tracking, personal notes, and debounced search across all syllabus levels and notes.
-- **Smart Study Planner & Revision Center**: Exam countdowns, weighted schedule generation, daily/weekly planner views, overdue alerts, and recurring spaced revision schedules.
-- **Analytics & Exports**: Interactive Recharts dashboards and sanitized CSV / ReportLab PDF report downloads.
+- **Persistent Background Worker**: In-process async job queue with `FOR UPDATE SKIP LOCKED` claiming, `run_token` fencing, heartbeats, stale-lease recovery, and exponential retry backoff.
+- **Split-Screen Syllabus Review**: Side-by-side signed-URL document preview paired with an interactive tree editor (inline rename, drag-and-drop & Up/Down reorder, transactional move, soft-delete batch & ancestor restore).
+- **My Syllabus, Progress & Global Search**: Optimistic status toggles, status transition history, priority/difficulty/time tracking, personal notes, debounced search across all syllabus levels and notes, and a `Ctrl + K` / `Cmd + K` Command Palette.
+- **AI Topic Study Assist**: On-demand Gemini cheat-sheets (with one-click **Save to My Notes**) and interactive 5-question MCQ self-tests with instant grading and explanations.
+- **Smart Study Planner & Catch-Up Rescheduler**: Exam countdowns, weighted schedule generation using user study preferences, daily/weekly views, one-click **Catch Up Automatically** overdue rescheduling, and `.ics` calendar export.
+- **Adaptive Revision Center (SM-2)**: Overdue, due today, upcoming, and recently revised buckets with `Hard` / `Good` / `Easy` recall ratings and automatic interval/ease-factor scheduling.
+- **Persistent Focus Timer**: Global floating timer (Pomodoro 25m / Deep Work 50m / Custom) that keeps ticking across pages and logs completed study sessions directly to PostgreSQL.
+- **Shareable Syllabus Templates**: Public read-only `/share/:token` pages stripped of personal data, revocable links, and transactional 1-click cloning into a user's workspace.
+- **Analytics & Exports**: Interactive Recharts dashboards (subject/unit completion, completion trends, daily study velocity, pending distribution) plus formula-safe CSV and ReportLab PDF exports.
+- **Minimal Light & Dark SaaS UI**: Linear/Vercel-inspired design with collapsible desktop sidebar, mobile slide-over drawer, custom SVG favicon, `Inter` typography, `tabular-nums`, and persisted Light/Dark mode.
 
 ## Tech Stack
 
-| Layer | Technology |
+| Layer | Technologies |
 |---|---|
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS, Recharts, Lucide React |
-| Backend | FastAPI, Python 3.11+, SQLAlchemy 2.0 (async `asyncpg`), Alembic |
-| Database & Storage | Supabase PostgreSQL + Private Supabase Storage |
-| Authentication | Clerk (RS256 JWKS verification + `@clerk/clerk-react`) |
-| AI Extraction | Google Gemini (`google-genai` structured outputs) |
-| Hosting (Free Tier) | Vercel (Frontend), Render Docker Web Service (Backend) |
+| **Frontend Core** | React 19, TypeScript (~5.7), Vite 6, React Router 7 |
+| **UI & Styling** | Tailwind CSS v4 (`@tailwindcss/vite`), Radix UI / shadcn-style primitives (`dialog`, `dropdown-menu`, `separator`), `class-variance-authority`, `clsx`, `tailwind-merge`, Lucide React |
+| **Charts & Visualization** | Recharts 3 |
+| **Backend API** | FastAPI, Python 3.11+, Uvicorn, Pydantic v2, `pydantic-settings`, `GZipMiddleware` |
+| **Database & ORM** | Supabase PostgreSQL, SQLAlchemy 2.0 (async `asyncpg`), Alembic migrations (16 normalized tables with composite FKs) |
+| **Object Storage** | Private Supabase Storage (via `httpx`, user-scoped paths, short-lived signed URLs) |
+| **Authentication** | Clerk (`@clerk/react` frontend + RS256 JWKS verification with `PyJWT[crypto]`, in-memory JWKS/key caching, and clock-skew leeway) |
+| **Document Parsing & OCR** | PyMuPDF (`fitz`), `python-docx`, `pytesseract`, Pillow, LibreOffice Writer (headless `.doc` conversion), `python-multipart` |
+| **AI Integration** | Google Gemini (`google-genai` structured outputs with configurable primary and fallback models) |
+| **Exports & Calendar** | ReportLab (PDF), Python `csv` (formula-injection safe CSV), pure-Python RFC 5545 `.ics` generator |
+| **Testing** | `pytest`, `pytest-asyncio`, `httpx` (`ASGITransport`) |
+| **Hosting (Free Tier)** | Vercel (Frontend SPA), Render Docker Web Service (Backend + in-process worker) |
+
+## Performance & Reliability
+
+- **Backend**: In-memory Clerk JWKS & parsed RSA key caching (1h TTL), 5-minute user-sync cache to eliminate per-request write/row-lock contention, SQL `GROUP BY` analytics aggregations, `GZipMiddleware` compression, and 10s worker idle polling.
+- **Frontend**: Route-level code splitting (`React.lazy` + `Suspense`), lightweight in-memory SWR cache with mutation invalidation, concurrent `Promise.all` data loading, and optimistic UI updates for topic tracking.
 
 ## Local Development (Windows PowerShell)
 
@@ -51,7 +87,7 @@ npm run dev
 
 ## Testing & Verification
 
-Run the full backend test suite (51 tests):
+Run the full backend test suite (57 tests):
 
 ```powershell
 cd backend
@@ -68,7 +104,7 @@ npm run build
 ## Free-Tier Deployment Guide
 
 1. **Supabase**:
-   - Create a free Supabase project.
+   - Create a free Supabase project (choose a region close to your users/backend, e.g. `ap-south-1` or matching your Render region).
    - Copy the PostgreSQL connection string (`postgresql+asyncpg://...`) for `DATABASE_URL`.
    - Create a **private** Storage bucket named `syllabus-documents` and copy `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
 2. **Clerk**:
@@ -81,7 +117,7 @@ npm run build
 4. **Vercel (`frontend/vercel.json`)**:
    - Import the `frontend/` directory into Vercel (Vite preset).
    - Set `VITE_API_BASE_URL` to `https://<your-render-service>.onrender.com/api/v1` and `VITE_CLERK_PUBLISHABLE_KEY`.
-   - `frontend/vercel.json` handles SPA rewrites so refreshes on `/documents`, `/syllabus`, `/planner`, `/revisions`, `/analytics`, and `/settings` work without 404s.
+   - `frontend/vercel.json` handles SPA rewrites so direct links and refreshes on `/documents`, `/syllabus`, `/planner`, `/revisions`, `/analytics`, `/settings`, and `/share/:token` work without 404s.
 
 ## Additional Documentation
 

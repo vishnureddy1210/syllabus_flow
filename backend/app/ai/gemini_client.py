@@ -93,8 +93,10 @@ class GeminiSyllabusClient:
             models_to_try.append(self._fallback_model)
 
         last_error: Exception | None = None
+        model_errors: list[str] = []
 
         for model_name in models_to_try:
+            model_last_error: Exception | None = None
             for attempt in range(max(1, self._max_retries)):
                 try:
                     raw_text = await asyncio.wait_for(
@@ -111,8 +113,9 @@ class GeminiSyllabusClient:
                     Exception,
                 ) as exc:
                     last_error = exc
+                    model_last_error = exc
                     is_last_attempt = attempt >= max(1, self._max_retries) - 1
-                    logger.warning(
+                    logger.error(
                         "Gemini extraction failed (model=%s, attempt=%d/%d): %s",
                         model_name,
                         attempt + 1,
@@ -123,8 +126,12 @@ class GeminiSyllabusClient:
                         base_delay = 4.0 if self._is_rate_limit_error(exc) else 1.5
                         await asyncio.sleep(min(30.0, base_delay * (2**attempt)))
 
+            if model_last_error is not None:
+                model_errors.append(f"{model_name}: {str(model_last_error).strip()[:240]}")
+
+        combined = " | ".join(model_errors) if model_errors else str(last_error)
         raise GeminiExtractionError(
-            f"Gemini extraction failed after retries across {models_to_try}: {last_error}"
+            f"Gemini extraction failed ({combined})"
         ) from last_error
 
 

@@ -125,6 +125,7 @@ class TopicAssistService:
             models_to_try.append(settings.GEMINI_FALLBACK_MODEL)
 
         last_exc: Exception | None = None
+        model_errors: list[str] = []
         for model_name in models_to_try:
             try:
                 if mode == "cheatsheet":
@@ -168,11 +169,13 @@ class TopicAssistService:
                 ValidationError,
             ) as exc:
                 last_exc = exc
-                logger.warning("Topic AI assist failed on model %s: %s", model_name, exc)
+                logger.error("Topic AI assist failed on model %s: %s", model_name, exc)
+                model_errors.append(f"{model_name}: {str(exc).strip()[:240]}")
 
+        combined = " | ".join(model_errors) if model_errors else str(last_exc)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"AI service is temporarily unavailable: {last_exc}",
+            detail=f"AI service is temporarily unavailable ({combined})",
         )
 
 

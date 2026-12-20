@@ -43,7 +43,7 @@ const SAMPLE_TOPICS = [
 
 export function LandingPage() {
   return (
-    <div className="min-h-screen bg-[#FAFAFA] text-[#0F172A]">
+    <div className="min-h-[100dvh] overflow-x-hidden bg-[#FAFAFA] text-[#0F172A]">
       {/* Top Nav */}
       <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur-xs">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">

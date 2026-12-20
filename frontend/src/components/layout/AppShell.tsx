@@ -85,7 +85,7 @@ function SidebarNav({
           aria-label={label}
           className={({ isActive }) =>
             cn(
-              'flex items-center rounded-lg py-2 text-sm transition-colors',
+              'flex min-h-[44px] md:min-h-0 items-center rounded-lg py-2 text-sm transition-colors',
               collapsed ? 'justify-center px-2' : 'gap-2.5 px-2.5',
               isActive
                 ? 'bg-slate-100 font-medium text-slate-900 dark:bg-slate-800 dark:text-slate-50'
@@ -132,7 +132,7 @@ export function AppShell() {
 
   return (
     <FocusTimerProvider>
-      <div className="min-h-screen bg-[#FAFAFA] text-[#0F172A] dark:bg-slate-950 dark:text-slate-50">
+      <div className="min-h-[100dvh] overflow-x-hidden bg-[#FAFAFA] text-[#0F172A] dark:bg-slate-950 dark:text-slate-50">
         {/* Desktop Fixed Sidebar */}
         <aside
           className={cn(
@@ -220,7 +220,7 @@ export function AppShell() {
         {/* Main Content Area */}
         <div
           className={cn(
-            'flex min-h-screen flex-col transition-[padding] duration-150',
+            'flex min-h-[100dvh] flex-col transition-[padding] duration-150',
             collapsed ? 'md:pl-16' : 'md:pl-64',
           )}
         >
@@ -230,7 +230,7 @@ export function AppShell() {
                 variant="ghost"
                 size="icon"
                 onClick={() => setMobileOpen(true)}
-                className="md:hidden"
+                className="min-h-[44px] min-w-[44px] md:hidden"
                 aria-label="Open navigation menu"
               >
                 <Menu className="h-4 w-4" strokeWidth={1.75} />

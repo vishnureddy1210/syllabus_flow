@@ -447,23 +447,34 @@ export function DocumentsPage() {
 
       {/* Dropzone */}
       <Card
+        role="button"
+        tabIndex={uploading ? -1 : 0}
+        onClick={() => {
+          if (!uploading) fileInputRef.current?.click()
+        }}
+        onKeyDown={(e) => {
+          if (!uploading && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault()
+            fileInputRef.current?.click()
+          }
+        }}
         onDragOver={(e) => {
           e.preventDefault()
           if (!uploading) setIsDragging(true)
         }}
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleDrop}
-        className={`border-dashed transition-colors ${
+        className={`cursor-pointer border-dashed transition-colors ${
           isDragging
             ? 'border-[#0F172A] bg-[#F1F5F9]/60 dark:border-slate-400 dark:bg-slate-800/40'
             : ''
-        } ${uploading ? 'opacity-75' : ''}`}
+        } ${uploading ? 'cursor-default opacity-75' : 'hover:border-slate-400'}`}
       >
-        <CardContent className="p-8 text-center">
+        <CardContent className="p-6 text-center sm:p-8">
           <input
             ref={fileInputRef}
             type="file"
-            accept={ALLOWED_EXTENSIONS.join(',')}
+            accept=".pdf,.docx,.doc,image/*"
             onChange={handleFileInputChange}
             disabled={uploading}
             className="hidden"
@@ -489,7 +500,10 @@ export function DocumentsPage() {
               variant="outline"
               size="sm"
               disabled={uploading}
-              onClick={() => fileInputRef.current?.click()}
+              onClick={(e) => {
+                e.stopPropagation()
+                fileInputRef.current?.click()
+              }}
             >
               {uploading ? `Uploading (${uploadProgress}%)` : 'Select File'}
             </Button>
@@ -674,7 +688,10 @@ export function DocumentsPage() {
                           variant="outline"
                           size="sm"
                           disabled={uploading || isBusy}
-                          onClick={() => fileInputRef.current?.click()}
+                          onClick={(e) => {
+                e.stopPropagation()
+                fileInputRef.current?.click()
+              }}
                         >
                           <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />
                           Upload Another

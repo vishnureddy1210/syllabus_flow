@@ -74,7 +74,7 @@ export function App() {
   if (!clerkPublishableKey) {
     return (
       <ThemeProvider>
-        <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6 dark:bg-slate-950">
+        <div className="flex min-h-[100dvh] items-center justify-center overflow-x-hidden bg-slate-50 p-6 dark:bg-slate-950">
           <div className="max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center dark:border-slate-800 dark:bg-slate-900">
             <h1 className="text-lg font-semibold text-slate-900 dark:text-white">
               Clerk Configuration Required
@@ -97,7 +97,7 @@ export function App() {
             <Route
               path="/sign-in/*"
               element={
-                <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4 dark:bg-slate-950">
+                <div className="flex min-h-[100dvh] items-center justify-center overflow-x-hidden bg-slate-50 px-4 py-8 dark:bg-slate-950">
                   <SignIn routing="path" path="/sign-in" signUpUrl="/sign-up" />
                 </div>
               }
@@ -105,7 +105,7 @@ export function App() {
             <Route
               path="/sign-up/*"
               element={
-                <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4 dark:bg-slate-950">
+                <div className="flex min-h-[100dvh] items-center justify-center overflow-x-hidden bg-slate-50 px-4 py-8 dark:bg-slate-950">
                   <SignUp routing="path" path="/sign-up" signInUrl="/sign-in" />
                 </div>
               }

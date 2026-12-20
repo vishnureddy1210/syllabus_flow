@@ -48,6 +48,15 @@ export const syllabusService = {
     })
   },
 
+  deleteSubject(
+    id: string,
+    token: string | null,
+  ): Promise<{ deleted: boolean; subject_id: string }> {
+    return apiFetch<{ deleted: boolean; subject_id: string }>(`/subjects/${id}`, token, {
+      method: 'DELETE',
+    })
+  },
+
   updateUnit(
     id: string,
     data: UnitUpdatePayload,

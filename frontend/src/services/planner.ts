@@ -82,6 +82,7 @@ export const plannerService = {
     if (params.end_date) qs.set('end_date', params.end_date)
     if (params.status) qs.set('status', params.status)
     if (params.overdue_only) qs.set('overdue_only', 'true')
+    qs.set('local_date', new Date().toLocaleDateString('en-CA'))
     const queryStr = qs.toString()
     return apiFetch<StudySessionOut[]>(`/sessions${queryStr ? `?${queryStr}` : ''}`, token)
   },
@@ -140,8 +141,9 @@ export const plannerService = {
   catchUpSessions(
     token: string | null,
   ): Promise<{ rescheduled_count: number; updated_sessions: StudySessionOut[] }> {
+    const localDate = new Date().toLocaleDateString('en-CA')
     return apiFetch<{ rescheduled_count: number; updated_sessions: StudySessionOut[] }>(
-      '/sessions/catch-up',
+      `/sessions/catch-up?local_date=${localDate}`,
       token,
       { method: 'POST' },
     )

@@ -80,6 +80,16 @@ async def update_subject(
     return await syllabus_service.update_subject(db, current_user.id, subject_id, payload)
 
 
+@router.delete("/subjects/{subject_id}")
+async def delete_subject(
+    subject_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Delete an owned subject and cascade its units, chapters, topics, and progress."""
+    return await syllabus_service.delete_subject(db, current_user.id, subject_id)
+
+
 @router.patch("/units/{unit_id}", response_model=UnitTreeOut)
 async def update_unit(
     unit_id: uuid.UUID,

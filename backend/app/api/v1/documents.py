@@ -1,11 +1,11 @@
 import json
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
@@ -13,7 +13,7 @@ from app.core.database import get_db
 from app.core.rate_limit import limiter
 from app.core.storage import StorageError, StorageService, storage_service
 from app.document_processing.validator import DocumentValidationError, validate_upload
-from app.models.all_models import DocumentProcessingJob, Semester, SyllabusDocument, User
+from app.models.all_models import DocumentProcessingJob, Semester, Subject, SyllabusDocument, User
 from app.repositories.base import UserScopedRepository
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -173,12 +173,43 @@ async def upload_document(
     )
 
 
+_STUCK_STATUSES = (
+    "queued",
+    "processing",
+    "converting",
+    "extracting_text",
+    "ai_parsing",
+    "reconciling",
+    "auditing",
+)
+_STUCK_TIMEOUT_MINUTES = 3
+
+
 @router.get("", response_model=list[DocumentSummaryResponse])
 async def list_documents(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> list[SyllabusDocument]:
-    """List current user's uploaded syllabus documents (newest first)."""
+    """List current user's uploaded syllabus documents (newest first), recovering stale jobs."""
+    now = datetime.now(timezone.utc)
+    cutoff = now - timedelta(minutes=_STUCK_TIMEOUT_MINUTES)
+    stale_res = await db.execute(
+        update(SyllabusDocument)
+        .where(
+            SyllabusDocument.user_id == current_user.id,
+            SyllabusDocument.processing_status.in_(_STUCK_STATUSES),
+            SyllabusDocument.updated_at < cutoff,
+        )
+        .values(
+            processing_status="failed",
+            status="failed",
+            error_message="Extraction timed out or was interrupted. Please click Retry.",
+            updated_at=now,
+        )
+    )
+    if (stale_res.rowcount or 0) > 0:
+        await db.commit()
+
     stmt = (
         select(SyllabusDocument)
         .where(SyllabusDocument.user_id == current_user.id)
@@ -219,6 +250,12 @@ async def get_document_preview_url(
     try:
         signed_url = await storage_service.create_signed_url(doc.storage_path, expires_in=300)
     except StorageError as exc:
+        msg = str(exc).lower()
+        if "404" in msg or "not found" in msg or "no such" in msg:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="File preview is no longer available on the server, but your extracted syllabus is safe.",
+            ) from exc
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=f"Unable to generate preview URL: {exc}",
@@ -333,9 +370,10 @@ async def get_document_audit(
 @router.delete("/{document_id}")
 async def delete_document(
     document_id: uuid.UUID,
+    delete_subjects: bool = Query(default=False),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-) -> dict[str, str | bool]:
+) -> dict[str, str | bool | int]:
     """Hard-delete document DB record and remove original + all artifacts from private storage."""
     doc = await _get_owned_document(db, document_id, current_user.id)
 
@@ -348,8 +386,22 @@ async def delete_document(
             detail=f"Failed to delete document files from storage: {exc}",
         ) from exc
 
+    deleted_subjects_count = 0
+    if delete_subjects:
+        res = await db.execute(
+            delete(Subject).where(
+                Subject.syllabus_document_id == doc.id,
+                Subject.user_id == current_user.id,
+            )
+        )
+        deleted_subjects_count = int(res.rowcount or 0)
+
     repo = UserScopedRepository(db, SyllabusDocument, current_user.id)
     await repo.delete(doc.id)
     await db.commit()
 
-    return {"deleted": True, "document_id": str(doc.id)}
+    return {
+        "deleted": True,
+        "document_id": str(doc.id),
+        "deleted_subjects_count": deleted_subjects_count,
+    }

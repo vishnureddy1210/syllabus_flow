@@ -1,7 +1,8 @@
 import uuid
+from datetime import date
 from typing import Any
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
@@ -21,10 +22,13 @@ router = APIRouter(prefix="/revisions", tags=["revisions"])
 
 @router.get("/dashboard", response_model=RevisionDashboardOut)
 async def get_revision_dashboard(
+    local_date: date | None = Query(default=None),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> RevisionDashboardOut:
-    return await revision_service.get_revision_dashboard(db, current_user.id)
+    return await revision_service.get_revision_dashboard(
+        db, current_user.id, today_override=local_date
+    )
 
 
 @router.post("", response_model=RevisionOut, status_code=status.HTTP_201_CREATED)

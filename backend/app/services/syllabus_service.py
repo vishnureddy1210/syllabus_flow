@@ -233,6 +233,31 @@ class SyllabusService:
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"Document must be in 'ready_for_review' status to confirm (current: '{doc.processing_status}')",
             )
+        # Prevent duplicate subject imports (case-insensitive, trimmed name check)
+        doc_subjs_res = await session.execute(
+            select(Subject.name).where(
+                Subject.user_id == user_id,
+                Subject.syllabus_document_id == doc.id,
+                Subject.is_archived.is_(False),
+            )
+        )
+        doc_subj_names = [n.strip().lower() for n in doc_subjs_res.scalars().all() if n and n.strip()]
+        if doc_subj_names:
+            dup_res = await session.execute(
+                select(Subject.name).where(
+                    Subject.user_id == user_id,
+                    Subject.syllabus_document_id != doc.id,
+                    Subject.is_archived.is_(False),
+                    func.lower(func.trim(Subject.name)).in_(doc_subj_names),
+                ).limit(1)
+            )
+            dup_name = dup_res.scalar_one_or_none()
+            if dup_name:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="A subject with this name already exists. Rename it or delete the existing one first.",
+                )
+
         doc.processing_status = "confirmed"
         doc.status = "confirmed"
         await session.commit()
@@ -274,6 +299,20 @@ class SyllabusService:
         await session.commit()
         await session.refresh(updated)
         return updated
+
+    async def delete_subject(
+        self,
+        session: AsyncSession,
+        user_id: uuid.UUID,
+        subject_id: uuid.UUID,
+    ) -> dict[str, Any]:
+        """Delete an owned subject and cascade-remove its units, chapters, topics, and progress."""
+        repo = UserScopedRepository(session, Subject, user_id)
+        deleted = await repo.delete(subject_id)
+        if not deleted:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Subject not found")
+        await session.commit()
+        return {"deleted": True, "subject_id": str(subject_id)}
 
     async def update_unit(
         self,

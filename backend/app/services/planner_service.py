@@ -334,8 +334,9 @@ class PlannerService:
         end_date: date | None = None,
         status_filter: str | None = None,
         overdue_only: bool = False,
+        local_date: date | None = None,
     ) -> list[StudySessionOut]:
-        today = datetime.now(timezone.utc).date()
+        today = local_date or datetime.now(timezone.utc).date()
         filters: list[Any] = [StudySession.user_id == user_id]
         if start_date is not None:
             filters.append(StudySession.scheduled_date >= start_date)

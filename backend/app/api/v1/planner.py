@@ -140,6 +140,7 @@ async def list_sessions(
     end_date: date | None = Query(default=None),
     status_filter: str | None = Query(default=None, alias="status"),
     overdue_only: bool = Query(default=False),
+    local_date: date | None = Query(default=None),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> list[StudySessionOut]:
@@ -150,6 +151,7 @@ async def list_sessions(
         end_date=end_date,
         status_filter=status_filter,
         overdue_only=overdue_only,
+        local_date=local_date,
     )
 
 
@@ -206,6 +208,7 @@ async def delete_session(
 
 @router.post("/sessions/catch-up", response_model=CatchUpResponse)
 async def catch_up_sessions(
+    local_date: date | None = Query(default=None),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> CatchUpResponse:
@@ -217,7 +220,10 @@ async def catch_up_sessions(
     prefs = (profile.preferences if profile and profile.preferences else {}) or {}
     default_daily_hours = float(prefs.get("default_daily_hours", 2.0))
     return await planner_service.catch_up_overdue_sessions(
-        db, current_user.id, default_daily_hours=default_daily_hours
+        db,
+        current_user.id,
+        default_daily_hours=default_daily_hours,
+        today_override=local_date,
     )
 
 

@@ -9,7 +9,11 @@ import type {
 
 export const revisionsService = {
   getRevisionDashboard(token: string | null): Promise<RevisionDashboardOut> {
-    return apiFetch<RevisionDashboardOut>('/revisions/dashboard', token)
+    const localDate = new Date().toLocaleDateString('en-CA')
+    return apiFetch<RevisionDashboardOut>(
+      `/revisions/dashboard?local_date=${localDate}`,
+      token,
+    )
   },
 
   createRevision(data: RevisionCreatePayload, token: string | null): Promise<RevisionOut> {

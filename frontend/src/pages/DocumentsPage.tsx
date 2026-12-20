@@ -173,6 +173,7 @@ export function DocumentsPage() {
   const [busyDocId, setBusyDocId] = useState<string | null>(null)
   const [previewModal, setPreviewModal] = useState<PreviewModalState | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<SyllabusDocument | null>(null)
+  const [deleteSubjects, setDeleteSubjects] = useState(false)
 
   const loadDocuments = useCallback(async () => {
     const cached = getCached<SyllabusDocument[]>('documents:list')
@@ -384,13 +385,17 @@ export function DocumentsPage() {
     setBanner(null)
     try {
       const token = await getToken()
-      await documentsService.deleteDocument(target.id, token)
+      const res = await documentsService.deleteDocument(target.id, token, deleteSubjects)
       setDocuments((prev) => prev.filter((item) => item.id !== target.id))
-      invalidateCache('documents:', 'dashboard:', 'progress:', 'analytics:')
+      invalidateCache('documents:', 'dashboard:', 'progress:', 'analytics:', 'planner:')
       setDeleteTarget(null)
+      setDeleteSubjects(false)
       setBanner({
         type: 'success',
-        message: `Deleted "${target.original_filename}".`,
+        message:
+          deleteSubjects && (res.deleted_subjects_count ?? 0) > 0
+            ? `Deleted "${target.original_filename}" and ${res.deleted_subjects_count} imported subject${res.deleted_subjects_count === 1 ? '' : 's'}.`
+            : `Deleted "${target.original_filename}".`,
       })
     } catch (err) {
       setBanner({
@@ -719,7 +724,10 @@ export function DocumentsPage() {
                         variant="ghost"
                         size="icon"
                         disabled={isBusy}
-                        onClick={() => setDeleteTarget(doc)}
+                        onClick={() => {
+                          setDeleteSubjects(false)
+                          setDeleteTarget(doc)
+                        }}
                         aria-label={`Delete ${doc.original_filename}`}
                         className="text-[#64748B] hover:text-red-600 dark:hover:text-red-400"
                       >
@@ -787,7 +795,15 @@ export function DocumentsPage() {
       </Dialog>
 
       {/* Delete Confirmation Dialog */}
-      <Dialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+      <Dialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleteTarget(null)
+            setDeleteSubjects(false)
+          }
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Delete document?</DialogTitle>
@@ -799,11 +815,23 @@ export function DocumentsPage() {
               and all extracted artifacts from private storage.
             </DialogDescription>
           </DialogHeader>
+          <label className="mt-4 flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#E2E8F0] bg-[#FAFAFA] px-3 py-2.5 text-xs text-[#0F172A] dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200">
+            <input
+              type="checkbox"
+              checked={deleteSubjects}
+              onChange={(e) => setDeleteSubjects(e.target.checked)}
+              className="h-4 w-4 rounded border-slate-300 text-[#0F172A] focus:ring-[#0F172A]"
+            />
+            <span>Also delete subjects imported from this document</span>
+          </label>
           <DialogFooter>
             <Button
               variant="outline"
               disabled={busyDocId === deleteTarget?.id}
-              onClick={() => setDeleteTarget(null)}
+              onClick={() => {
+                setDeleteTarget(null)
+                setDeleteSubjects(false)
+              }}
             >
               Cancel
             </Button>

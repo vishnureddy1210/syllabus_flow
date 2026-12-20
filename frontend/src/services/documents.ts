@@ -100,9 +100,14 @@ export const documentsService = {
   deleteDocument(
     id: string,
     token: string | null,
-  ): Promise<{ deleted: boolean; document_id: string }> {
-    return apiFetch<{ deleted: boolean; document_id: string }>(`/documents/${id}`, token, {
-      method: 'DELETE',
-    })
+    deleteSubjects = false,
+  ): Promise<{ deleted: boolean; document_id: string; deleted_subjects_count?: number }> {
+    return apiFetch<{ deleted: boolean; document_id: string; deleted_subjects_count?: number }>(
+      `/documents/${id}?delete_subjects=${deleteSubjects}`,
+      token,
+      {
+        method: 'DELETE',
+      },
+    )
   },
 }

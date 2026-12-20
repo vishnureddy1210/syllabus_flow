@@ -15,12 +15,21 @@ import {
   Search,
   SlidersHorizontal,
   Sparkles,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../components/ui/dialog'
 import { Input, Select, Textarea } from '../components/ui/input'
 import { ColdStartNotice } from '../components/ui/ColdStartNotice'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '../components/ui/sheet'
@@ -29,6 +38,7 @@ import { useFocusTimer } from '../contexts/FocusTimerContext'
 import { getCached, invalidateCache, setCached } from '../lib/swrCache'
 import { ApiError } from '../services/api'
 import { progressService } from '../services/progress'
+import { syllabusService } from '../services/syllabus'
 import type {
   SearchResultOut,
   SearchSort,
@@ -197,6 +207,10 @@ export function MySyllabusPage() {
   const [aiLoading, setAiLoading] = useState(false)
   const [aiError, setAiError] = useState<string | null>(null)
   const [aiRateLimited, setAiRateLimited] = useState(false)
+
+  // Delete Subject Confirmation state
+  const [deleteSubjectTarget, setDeleteSubjectTarget] = useState<SubjectProgressOut | null>(null)
+  const [deletingSubject, setDeletingSubject] = useState(false)
   const [cheatsheetMd, setCheatsheetMd] = useState<string | null>(null)
   const [quizQuestions, setQuizQuestions] = useState<
     { question: string; options: string[]; correct_index: number; explanation: string }[]
@@ -616,6 +630,33 @@ export function MySyllabusPage() {
       setAiError(err instanceof Error ? err.message : 'Failed to save cheat-sheet to notes')
     } finally {
       setSavingNote(false)
+    }
+  }
+
+  const handleConfirmDeleteSubject = async () => {
+    if (!deleteSubjectTarget) return
+    const targetId = deleteSubjectTarget.subject_id
+    setDeletingSubject(true)
+    setError(null)
+    try {
+      const token = await getToken()
+      await syllabusService.deleteSubject(targetId, token)
+      invalidateCache('dashboard:', 'progress:', 'analytics:', 'planner:')
+      const remaining = subjects.filter((s) => s.subject_id !== targetId)
+      setSubjects(remaining)
+      setCached('progress:subjects', remaining)
+      if (selectedSubjectId === targetId) {
+        const nextId = remaining[0]?.subject_id ?? ''
+        setSelectedSubjectId(nextId)
+        setSubjectTree(null)
+        setUnitProgress([])
+        setSearchParams(nextId ? { subjectId: nextId } : {}, { replace: true })
+      }
+      setDeleteSubjectTarget(null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete subject')
+    } finally {
+      setDeletingSubject(false)
     }
   }
 
@@ -1090,31 +1131,47 @@ export function MySyllabusPage() {
         </Card>
       ) : (
         <>
-          {/* Subject Selector Pills */}
-          <div className="flex flex-wrap gap-2">
-            {subjects.map((subj) => {
-              const active = subj.subject_id === selectedSubjectId
-              return (
-                <button
-                  key={subj.subject_id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedSubjectId(subj.subject_id)
-                    setSearchParams({ subjectId: subj.subject_id }, { replace: true })
-                  }}
-                  className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                    active
-                      ? 'border-[#0F172A] bg-[#0F172A] text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
-                      : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-slate-50/80 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  <span className="max-w-[200px] truncate">{subj.subject_name}</span>
-                  <span className="tabular-nums opacity-80">
-                    {subj.completion_percentage.toFixed(1)}%
-                  </span>
-                </button>
-              )
-            })}
+          {/* Subject Selector Pills + Delete Subject */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-2">
+              {subjects.map((subj) => {
+                const active = subj.subject_id === selectedSubjectId
+                return (
+                  <button
+                    key={subj.subject_id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedSubjectId(subj.subject_id)
+                      setSearchParams({ subjectId: subj.subject_id }, { replace: true })
+                    }}
+                    className={`inline-flex min-h-[40px] md:min-h-0 items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                      active
+                        ? 'border-[#0F172A] bg-[#0F172A] text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
+                        : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-slate-50/80 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <span className="max-w-[200px] truncate">{subj.subject_name}</span>
+                    <span className="tabular-nums opacity-80">
+                      {subj.completion_percentage.toFixed(1)}%
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+            {selectedSubjectId && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const current = subjects.find((s) => s.subject_id === selectedSubjectId) ?? null
+                  setDeleteSubjectTarget(current)
+                }}
+                className="min-h-[40px] md:min-h-0 shrink-0 text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/40"
+              >
+                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                Delete Subject
+              </Button>
+            )}
           </div>
 
           {loadingTree ? (
@@ -1548,6 +1605,46 @@ export function MySyllabusPage() {
           )}
         </SheetContent>
       </Sheet>
+
+      {/* Delete Subject Confirmation Dialog */}
+      <Dialog
+        open={deleteSubjectTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !deletingSubject) setDeleteSubjectTarget(null)
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete subject?</DialogTitle>
+            <DialogDescription>
+              This permanently deletes{' '}
+              <span className="font-medium text-[#0F172A] dark:text-slate-100">
+                {deleteSubjectTarget?.subject_name}
+              </span>{' '}
+              along with all of its units, chapters, topics, notes, and progress records. This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={deletingSubject}
+              onClick={() => setDeleteSubjectTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={deletingSubject}
+              onClick={() => void handleConfirmDeleteSubject()}
+            >
+              {deletingSubject && (
+                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
+              )}
+              Delete Subject
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

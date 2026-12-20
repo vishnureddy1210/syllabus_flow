@@ -9,6 +9,7 @@ export type DocumentProcessingStatus =
   | 'ready_for_review'
   | 'confirmed'
   | 'text_extracted'
+  | 'not_syllabus'
   | 'failed'
   | string
 

@@ -13,10 +13,12 @@ from app.schemas.extraction import ChunkExtractionResult
 
 logger = logging.getLogger(__name__)
 
-SYLLABUS_EXTRACTION_SYSTEM_PROMPT = """You are an expert academic syllabus parser.
-Extract the complete, exact syllabus hierarchy from the provided document chunk into the required JSON schema.
+SYLLABUS_EXTRACTION_SYSTEM_PROMPT = """You are an expert academic syllabus classifier and parser.
+First, classify the provided document chunk in the same pass:
+- Accept BOTH formal course/exam syllabi (document_type="syllabus") AND structured exam prep / topic reference sheets / study guides (document_type="study_guide"). For both, set is_syllabus=true, rejection_reason=null, and extract the complete hierarchy into subjects/units/chapters/topics.
+- If the document is unrelated to academic syllabi or study guides (e.g., resume/CV, invoice, receipt, bank statement, legal contract, novel/story, random photo, meme, or general letter), set is_syllabus=false, document_type="other", leave subjects as an empty list [], and write a concise, friendly 1-sentence rejection_reason explaining what the file appears to be.
 
-Strict extraction rules:
+When is_syllabus=true, follow these strict extraction rules:
 1. Never summarize, condense, or omit small topics, subtopics, or bullet points.
 2. Preserve original terminology, numbering (e.g. "1.2.3", "Module II", "CO1"), order, mathematical expressions, and abbreviations verbatim.
 3. Do not hallucinate or invent missing chapters or units. If a unit lists topics directly without chapters, place them in unit.topics; if it has chapters, place them in unit.chapters.

@@ -263,6 +263,76 @@ async def complete_pipeline_job(
     return True
 
 
+async def mark_not_syllabus_job(
+    session: AsyncSession,
+    job_id: uuid.UUID,
+    run_token: uuid.UUID,
+    document_id: uuid.UUID,
+    reason: str,
+) -> bool:
+    """Mark job completed and document not_syllabus with a friendly message, fenced by run_token."""
+    now = datetime.now(timezone.utc)
+    clean_reason = reason.strip()[:2000]
+    job_res = await session.execute(
+        update(DocumentProcessingJob)
+        .where(
+            DocumentProcessingJob.id == job_id,
+            DocumentProcessingJob.run_token == run_token,
+        )
+        .values(
+            status="completed",
+            completed_at=now,
+            lease_expires_at=None,
+            error_message=None,
+            updated_at=now,
+        )
+    )
+    if (job_res.rowcount or 0) == 0:
+        await session.rollback()
+        return False
+
+    await session.execute(
+        update(SyllabusDocument)
+        .where(SyllabusDocument.id == document_id)
+        .values(
+            processing_status="not_syllabus",
+            status="not_syllabus",
+            error_message=clean_reason,
+            updated_at=now,
+        )
+    )
+    await session.commit()
+    return True
+
+
+def _apply_ai_size_caps(
+    raw_pages: dict[str, Any],
+    max_pages: int = 50,
+    max_chars: int = 80_000,
+) -> dict[str, Any]:
+    """Truncate pages safely for Render 512 MB free tier before sending to Gemini."""
+    pages = raw_pages.get("pages") or []
+    capped_pages: list[dict[str, Any]] = []
+    used_chars = 0
+    for page in pages[:max_pages]:
+        text = str(page.get("text") or "")
+        remaining = max_chars - used_chars
+        if remaining <= 0:
+            break
+        if len(text) > remaining:
+            page_copy = dict(page)
+            page_copy["text"] = text[:remaining]
+            capped_pages.append(page_copy)
+            used_chars += remaining
+            break
+        capped_pages.append(page)
+        used_chars += len(text)
+    result = dict(raw_pages)
+    result["pages"] = capped_pages
+    result["page_count"] = len(capped_pages)
+    return result
+
+
 async def fail_or_retry_job(
     session: AsyncSession,
     job_id: uuid.UUID,
@@ -440,6 +510,25 @@ class DocumentWorker:
                         return True
 
             # ------------------------------------------------------------------
+            # Layer 1 Pre-Checks: Minimum text length & Render 512 MB size cap
+            # ------------------------------------------------------------------
+            combined_text = "\n".join(
+                str(p.get("text") or "").strip() for p in (raw_pages.get("pages") or [])
+            ).strip()
+            if len(combined_text) < 50:
+                async with self._session_factory() as session:
+                    await mark_not_syllabus_job(
+                        session,
+                        job.id,
+                        run_token,
+                        doc.id,
+                        "Could not read enough text from this file. Please upload a clear course syllabus or study guide.",
+                    )
+                return True
+
+            raw_pages_for_ai = _apply_ai_size_caps(raw_pages, max_pages=50, max_chars=80_000)
+
+            # ------------------------------------------------------------------
             # Stage 2: AI Parsing with per-chunk checkpointing
             # ------------------------------------------------------------------
             async with self._session_factory() as session:
@@ -449,7 +538,7 @@ class DocumentWorker:
                 if not ok:
                     return True
 
-            chunks = build_page_chunks(raw_pages)
+            chunks = build_page_chunks(raw_pages_for_ai)
 
             async def _save_manifest(manifest: dict[str, Any]) -> None:
                 async with self._session_factory() as m_session:
@@ -495,6 +584,18 @@ class DocumentWorker:
                     return True
 
             reconciled = reconcile_chunks(chunk_results)
+            if not reconciled.is_syllabus:
+                async with self._session_factory() as session:
+                    await mark_not_syllabus_job(
+                        session,
+                        job.id,
+                        run_token,
+                        doc.id,
+                        reconciled.rejection_reason
+                        or "This file does not appear to be a course syllabus or study guide.",
+                    )
+                return True
+
             draft_path = build_reconciled_draft_path(doc.user_id, doc.id)
             await self._storage.upload_bytes(
                 draft_path,

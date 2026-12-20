@@ -3,13 +3,14 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
 from app.core.database import get_db
+from app.core.rate_limit import limiter
 from app.core.storage import StorageError, StorageService, storage_service
 from app.document_processing.validator import DocumentValidationError, validate_upload
 from app.models.all_models import DocumentProcessingJob, Semester, SyllabusDocument, User
@@ -105,7 +106,9 @@ async def _get_latest_job(
 
 
 @router.post("/upload", response_model=DocumentUploadResponse, status_code=status.HTTP_201_CREATED)
+@limiter.limit("5/hour")
 async def upload_document(
+    request: Request,
     file: UploadFile = File(...),
     semester_id: uuid.UUID | None = Form(default=None),
     current_user: User = Depends(get_current_user),
@@ -229,7 +232,9 @@ async def get_document_preview_url(
 
 
 @router.post("/{document_id}/retry", response_model=DocumentStatusResponse)
+@limiter.limit("5/hour")
 async def retry_document_processing(
+    request: Request,
     document_id: uuid.UUID,
     from_stage: Literal["auto", "extract", "ai"] = Query(default="auto"),
     current_user: User = Depends(get_current_user),

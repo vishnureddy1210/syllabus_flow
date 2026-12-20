@@ -9,8 +9,16 @@
 @layer base {
   html {
     font-family: var(--font-sans);
+    font-size: 16px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  @media (min-width: 768px) {
+    html {
+      font-size: 17px;
+    }
   }
 
   body {
@@ -22,4 +30,30 @@
     background-color: #020617;
     color: #f8fafc;
   }
+}
+
+@keyframes sf-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sf-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.animate-in.fade-in {
+  animation: sf-fade-in 150ms ease-out;
+}
+
+.sf-indeterminate-bar {
+  animation: sf-indeterminate 1.4s ease-in-out infinite;
 }

@@ -343,7 +343,31 @@ def reconcile_chunks(chunk_results: list[ChunkExtractionResult]) -> ChunkExtract
                     }
                 )
 
-    return ChunkExtractionResult(subjects=merged_subjects, unclassified_warnings=warnings)
+    if not merged_subjects and any(not c.is_syllabus for c in chunk_results):
+        first_rejected = next(c for c in chunk_results if not c.is_syllabus)
+        return ChunkExtractionResult(
+            is_syllabus=False,
+            document_type="other",
+            rejection_reason=(
+                first_rejected.rejection_reason
+                or "This file does not appear to be a course syllabus or study guide."
+            ),
+            subjects=[],
+            unclassified_warnings=warnings,
+        )
+
+    doc_type = (
+        "study_guide"
+        if any(c.document_type == "study_guide" for c in chunk_results)
+        else "syllabus"
+    )
+    return ChunkExtractionResult(
+        is_syllabus=True,
+        document_type=doc_type,
+        rejection_reason=None,
+        subjects=merged_subjects,
+        unclassified_warnings=warnings,
+    )
 
 
 async def _insert_topics_recursive(

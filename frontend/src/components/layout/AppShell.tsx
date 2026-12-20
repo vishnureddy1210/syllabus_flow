@@ -34,7 +34,7 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/syllabus', label: 'My Syllabus', icon: BookOpen },
   { to: '/planner', label: 'Study Planner', icon: CalendarDays },
   { to: '/revisions', label: 'Revision Center', icon: RotateCcw },
@@ -44,7 +44,7 @@ const NAV_ITEMS: NavItem[] = [
 ]
 
 function getBreadcrumbs(pathname: string): { label: string; to?: string }[] {
-  if (pathname === '/') {
+  if (pathname === '/dashboard' || pathname === '/') {
     return [{ label: 'Workspace' }, { label: 'Dashboard' }]
   }
   if (/^\/documents\/[^/]+\/review/.test(pathname)) {
@@ -53,11 +53,11 @@ function getBreadcrumbs(pathname: string): { label: string; to?: string }[] {
       { label: 'Review Syllabus' },
     ]
   }
-  const match = NAV_ITEMS.find((item) => item.to !== '/' && pathname.startsWith(item.to))
+  const match = NAV_ITEMS.find((item) => item.to !== '/dashboard' && pathname.startsWith(item.to))
   if (match) {
-    return [{ label: 'Workspace', to: '/' }, { label: match.label }]
+    return [{ label: 'Workspace', to: '/dashboard' }, { label: match.label }]
   }
-  return [{ label: 'Workspace', to: '/' }]
+  return [{ label: 'Workspace', to: '/dashboard' }]
 }
 
 function SidebarNav({
@@ -85,7 +85,7 @@ function SidebarNav({
           aria-label={label}
           className={({ isActive }) =>
             cn(
-              'flex items-center rounded-lg py-1.5 text-[13px] transition-colors',
+              'flex items-center rounded-lg py-2 text-sm transition-colors',
               collapsed ? 'justify-center px-2' : 'gap-2.5 px-2.5',
               isActive
                 ? 'bg-slate-100 font-medium text-slate-900 dark:bg-slate-800 dark:text-slate-50'
@@ -147,7 +147,7 @@ export function AppShell() {
             )}
           >
             <Link
-              to="/"
+              to="/dashboard"
               className="flex min-w-0 items-center gap-2.5"
               title={collapsed ? 'SyllabusFlow' : undefined}
             >
@@ -304,7 +304,10 @@ export function AppShell() {
           </header>
 
           <main className="flex-1 overflow-x-hidden">
-            <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+            <div
+              key={location.pathname}
+              className="animate-in fade-in duration-150 ease-out mx-auto max-w-7xl px-4 py-6 sm:px-6"
+            >
               <Outlet />
             </div>
           </main>

@@ -13,6 +13,8 @@ ItemType = Literal[
     "learning_outcome",
 ]
 
+DocumentType = Literal["syllabus", "study_guide", "other"]
+
 
 class ExtractedTopic(BaseModel):
     title: str = Field(..., min_length=1)
@@ -54,5 +56,8 @@ class ExtractedSubject(BaseModel):
 
 
 class ChunkExtractionResult(BaseModel):
+    is_syllabus: bool = True
+    document_type: DocumentType = "syllabus"
+    rejection_reason: str | None = None
     subjects: list[ExtractedSubject] = Field(default_factory=list)
     unclassified_warnings: list[str] = Field(default_factory=list)

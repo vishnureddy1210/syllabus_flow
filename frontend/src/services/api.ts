@@ -54,7 +54,10 @@ export async function apiFetch<T>(
 
   if (!response.ok) {
     const body = await response.json().catch(() => null)
-    const fallback = response.statusText || `Request failed (${response.status})`
+    const fallback =
+      response.status === 429
+        ? "You've reached the hourly limit for this action. Please wait a few minutes and try again."
+        : response.statusText || `Request failed (${response.status})`
     const message = extractErrorMessage(body, fallback)
     throw new ApiError(message, response.status)
   }

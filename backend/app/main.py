@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from slowapi.errors import RateLimitExceeded
 
 from app.api.v1.analytics import router as analytics_router
 from app.api.v1.auth import router as auth_router
@@ -15,6 +16,7 @@ from app.api.v1.search import router as search_router
 from app.api.v1.syllabus import router as syllabus_router
 from app.api.v1.topics import router as topics_router
 from app.core.config import settings
+from app.core.rate_limit import limiter, rate_limit_exceeded_handler
 from app.document_processing.worker import document_worker
 
 
@@ -33,6 +35,9 @@ app = FastAPI(
     description="SyllabusFlow Backend API",
     lifespan=lifespan,
 )
+
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(

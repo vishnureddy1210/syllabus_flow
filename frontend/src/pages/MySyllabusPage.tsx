@@ -8,13 +8,11 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
-  Copy,
   FileText,
   Loader2,
   Play,
   RefreshCw,
   Search,
-  Share2,
   SlidersHorizontal,
   Sparkles,
   Upload,
@@ -23,20 +21,14 @@ import {
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '../components/ui/dialog'
 import { Input, Select, Textarea } from '../components/ui/input'
+import { ColdStartNotice } from '../components/ui/ColdStartNotice'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '../components/ui/sheet'
+import { Skeleton } from '../components/ui/skeleton'
 import { useFocusTimer } from '../contexts/FocusTimerContext'
 import { getCached, invalidateCache, setCached } from '../lib/swrCache'
+import { ApiError } from '../services/api'
 import { progressService } from '../services/progress'
-import { sharingService } from '../services/sharing'
 import type {
   SearchResultOut,
   SearchSort,
@@ -204,18 +196,12 @@ export function MySyllabusPage() {
   const [aiMode, setAiMode] = useState<'cheatsheet' | 'quiz' | null>(null)
   const [aiLoading, setAiLoading] = useState(false)
   const [aiError, setAiError] = useState<string | null>(null)
+  const [aiRateLimited, setAiRateLimited] = useState(false)
   const [cheatsheetMd, setCheatsheetMd] = useState<string | null>(null)
   const [quizQuestions, setQuizQuestions] = useState<
     { question: string; options: string[]; correct_index: number; explanation: string }[]
   >([])
   const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({})
-
-  // Share Subject Modal state
-  const [shareOpen, setShareOpen] = useState(false)
-  const [shareLoading, setShareLoading] = useState(false)
-  const [shareUrl, setShareUrl] = useState<string | null>(null)
-  const [shareCopied, setShareCopied] = useState(false)
-  const [shareError, setShareError] = useState<string | null>(null)
 
   useEffect(() => {
     if (searchParams.get('focusSearch') === '1') {
@@ -596,6 +582,7 @@ export function MySyllabusPage() {
     setAiMode(mode)
     setAiLoading(true)
     setAiError(null)
+    setAiRateLimited(false)
     try {
       const token = await getToken()
       const res = await progressService.generateTopicAssist(drawerTopic.id, mode, token)
@@ -606,6 +593,7 @@ export function MySyllabusPage() {
         setQuizAnswers({})
       }
     } catch (err) {
+      setAiRateLimited(err instanceof ApiError && err.status === 429)
       setAiError(err instanceof Error ? err.message : 'AI assist failed')
     } finally {
       setAiLoading(false)
@@ -628,49 +616,6 @@ export function MySyllabusPage() {
       setAiError(err instanceof Error ? err.message : 'Failed to save cheat-sheet to notes')
     } finally {
       setSavingNote(false)
-    }
-  }
-
-  const handleOpenShare = async () => {
-    if (!selectedSubjectId) return
-    setShareOpen(true)
-    setShareLoading(true)
-    setShareError(null)
-    setShareCopied(false)
-    try {
-      const token = await getToken()
-      const res = await sharingService.createShareLink(selectedSubjectId, token)
-      setShareUrl(`${window.location.origin}${res.share_path}`)
-    } catch (err) {
-      setShareError(err instanceof Error ? err.message : 'Failed to create share link')
-    } finally {
-      setShareLoading(false)
-    }
-  }
-
-  const handleCopyShareLink = async () => {
-    if (!shareUrl) return
-    try {
-      await navigator.clipboard.writeText(shareUrl)
-      setShareCopied(true)
-    } catch {
-      setShareError('Copy failed. Please copy the URL manually.')
-    }
-  }
-
-  const handleRevokeShare = async () => {
-    if (!selectedSubjectId) return
-    setShareLoading(true)
-    setShareError(null)
-    try {
-      const token = await getToken()
-      await sharingService.revokeShareLink(selectedSubjectId, token)
-      setShareUrl(null)
-      setShareOpen(false)
-    } catch (err) {
-      setShareError(err instanceof Error ? err.message : 'Failed to revoke share link')
-    } finally {
-      setShareLoading(false)
     }
   }
 
@@ -816,9 +761,30 @@ export function MySyllabusPage() {
 
   if (loadingSubjects) {
     return (
-      <div className="space-y-4" aria-busy="true">
-        <div className="h-12 animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800" />
-        <div className="h-64 animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800" />
+      <div className="space-y-5" aria-busy="true" aria-label="Loading syllabus">
+        <div className="space-y-2">
+          <Skeleton className="h-7 w-40" />
+          <Skeleton className="h-4 w-72" />
+        </div>
+        <Skeleton className="h-12 w-full rounded-xl" />
+        <div className="flex gap-2">
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-9 w-36 rounded-lg" />
+          ))}
+        </div>
+        <div className="space-y-3">
+          {[1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="space-y-3 rounded-xl border border-[#E2E8F0] bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+            >
+              <Skeleton className="h-5 w-48" />
+              <Skeleton className="h-3.5 w-full" />
+              <Skeleton className="h-3.5 w-5/6" />
+            </div>
+          ))}
+        </div>
+        <ColdStartNotice active={loadingSubjects} />
       </div>
     )
   }
@@ -1124,44 +1090,31 @@ export function MySyllabusPage() {
         </Card>
       ) : (
         <>
-          {/* Subject Selector Pills + Share Button */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-2">
-              {subjects.map((subj) => {
-                const active = subj.subject_id === selectedSubjectId
-                return (
-                  <button
-                    key={subj.subject_id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedSubjectId(subj.subject_id)
-                      setSearchParams({ subjectId: subj.subject_id }, { replace: true })
-                    }}
-                    className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                      active
-                        ? 'border-[#0F172A] bg-[#0F172A] text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
-                        : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-slate-50/80 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
-                    }`}
-                  >
-                    <span className="max-w-[200px] truncate">{subj.subject_name}</span>
-                    <span className="tabular-nums opacity-80">
-                      {subj.completion_percentage.toFixed(1)}%
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-            {selectedSubjectId && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void handleOpenShare()}
-                className="shrink-0"
-              >
-                <Share2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                Share
-              </Button>
-            )}
+          {/* Subject Selector Pills */}
+          <div className="flex flex-wrap gap-2">
+            {subjects.map((subj) => {
+              const active = subj.subject_id === selectedSubjectId
+              return (
+                <button
+                  key={subj.subject_id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedSubjectId(subj.subject_id)
+                    setSearchParams({ subjectId: subj.subject_id }, { replace: true })
+                  }}
+                  className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                    active
+                      ? 'border-[#0F172A] bg-[#0F172A] text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
+                      : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-slate-50/80 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <span className="max-w-[200px] truncate">{subj.subject_name}</span>
+                  <span className="tabular-nums opacity-80">
+                    {subj.completion_percentage.toFixed(1)}%
+                  </span>
+                </button>
+              )
+            })}
           </div>
 
           {loadingTree ? (
@@ -1169,9 +1122,14 @@ export function MySyllabusPage() {
               {[1, 2, 3].map((i) => (
                 <div
                   key={i}
-                  className="h-28 animate-pulse rounded-xl border border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-slate-900"
-                />
+                  className="space-y-3 rounded-xl border border-[#E2E8F0] bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+                >
+                  <Skeleton className="h-5 w-48" />
+                  <Skeleton className="h-3.5 w-full" />
+                  <Skeleton className="h-3.5 w-4/5" />
+                </div>
               ))}
+              <ColdStartNotice active={loadingTree} />
             </div>
           ) : !subjectTree || subjectTree.units.length === 0 ? (
             <Card>
@@ -1405,7 +1363,13 @@ export function MySyllabusPage() {
                   </div>
 
                   {aiError && (
-                    <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
+                    <p
+                      className={`rounded-md border px-3 py-2 text-xs ${
+                        aiRateLimited
+                          ? 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200'
+                          : 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300'
+                      }`}
+                    >
                       {aiError}
                     </p>
                   )}
@@ -1421,7 +1385,11 @@ export function MySyllabusPage() {
                           size="sm"
                           disabled={savingNote}
                           onClick={() => void handleSaveCheatSheetToNotes()}
+                          className="min-w-[136px]"
                         >
+                          {savingNote && (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+                          )}
                           Save to My Notes
                         </Button>
                       </div>
@@ -1580,56 +1548,6 @@ export function MySyllabusPage() {
           )}
         </SheetContent>
       </Sheet>
-
-      {/* Share Subject Modal */}
-      <Dialog open={shareOpen} onOpenChange={setShareOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Share Syllabus Template</DialogTitle>
-            <DialogDescription>
-              Anyone with this link can view a read-only copy of the syllabus structure (your progress and notes remain private) and clone it to their workspace.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3 py-2">
-            {shareLoading ? (
-              <div className="flex items-center gap-2 text-xs text-slate-500">
-                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
-                Generating share link...
-              </div>
-            ) : shareError ? (
-              <p className="text-xs text-red-600 dark:text-red-400">{shareError}</p>
-            ) : shareUrl ? (
-              <div className="flex items-center gap-2">
-                <Input readOnly value={shareUrl} className="text-xs" />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void handleCopyShareLink()}
-                >
-                  <Copy className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  {shareCopied ? 'Copied' : 'Copy'}
-                </Button>
-              </div>
-            ) : null}
-          </div>
-          <DialogFooter>
-            {shareUrl && (
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={() => void handleRevokeShare()}
-                disabled={shareLoading}
-              >
-                Revoke Link
-              </Button>
-            )}
-            <Button type="button" variant="outline" onClick={() => setShareOpen(false)}>
-              Close
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

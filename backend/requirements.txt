@@ -16,3 +16,4 @@ pytesseract
 Pillow
 google-genai
 reportlab
+slowapi

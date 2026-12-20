@@ -1,7 +1,7 @@
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,6 +12,7 @@ from app.ai.topic_assist import (
 )
 from app.api.deps import get_current_user
 from app.core.database import get_db
+from app.core.rate_limit import limiter
 from app.models.all_models import Subject, SyllabusUnit, Topic, User
 from app.schemas.progress import (
     TopicHistoryOut,
@@ -151,7 +152,9 @@ async def upsert_topic_note(
 
 
 @router.post("/{topic_id}/ai-assist", response_model=TopicAssistResponse)
+@limiter.limit("15/hour")
 async def topic_ai_assist(
+    request: Request,
     topic_id: uuid.UUID,
     payload: TopicAssistRequest,
     current_user: User = Depends(get_current_user),

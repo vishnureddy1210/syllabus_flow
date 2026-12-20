@@ -17,6 +17,8 @@ import {
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
+import { ColdStartNotice } from '../components/ui/ColdStartNotice'
+import { Skeleton } from '../components/ui/skeleton'
 import { getCached, setCached } from '../lib/swrCache'
 import { apiFetch } from '../services/api'
 import { plannerService } from '../services/planner'
@@ -131,18 +133,39 @@ export function DashboardPage() {
     return (
       <div className="space-y-6" aria-busy="true" aria-label="Loading dashboard">
         <div className="space-y-2">
-          <div className="h-7 w-48 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" />
-          <div className="h-4 w-72 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" />
+          <Skeleton className="h-7 w-48" />
+          <Skeleton className="h-4 w-72" />
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
             <div
               key={i}
-              className="h-24 animate-pulse rounded-xl border border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-slate-900"
-            />
+              className="space-y-2.5 rounded-xl border border-[#E2E8F0] bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+            >
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-7 w-16" />
+              <Skeleton className="h-3 w-32" />
+            </div>
           ))}
         </div>
-        <div className="h-56 animate-pulse rounded-xl border border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-slate-900" />
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div className="space-y-3 rounded-xl border border-[#E2E8F0] bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+            <Skeleton className="h-4 w-36" />
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="space-y-1.5">
+                <Skeleton className="h-3.5 w-3/4" />
+                <Skeleton className="h-2 w-full rounded-full" />
+              </div>
+            ))}
+          </div>
+          <div className="space-y-3 rounded-xl border border-[#E2E8F0] bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+            <Skeleton className="h-4 w-32" />
+            {[1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-10 w-full rounded-lg" />
+            ))}
+          </div>
+        </div>
+        <ColdStartNotice active={loading} />
       </div>
     )
   }

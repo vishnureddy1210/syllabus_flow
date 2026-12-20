@@ -24,6 +24,9 @@ function parseXhrError(responseText: string, status: number, statusText: string)
   } catch {
     // Ignore JSON parse errors on non-JSON error bodies
   }
+  if (status === 429) {
+    return "You've reached the hourly limit for this action. Please wait a few minutes and try again."
+  }
   return statusText || `Upload failed (${status})`
 }
 

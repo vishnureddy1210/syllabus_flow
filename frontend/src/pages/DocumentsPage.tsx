@@ -33,7 +33,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog'
+import { ColdStartNotice } from '../components/ui/ColdStartNotice'
+import { Skeleton } from '../components/ui/skeleton'
 import { getCached, invalidateCache, setCached } from '../lib/swrCache'
+import { ApiError } from '../services/api'
 import { documentsService } from '../services/documents'
 import type { DocumentProcessingStatus, SyllabusDocument } from '../types/document'
 
@@ -50,7 +53,7 @@ const ACTIVE_STATUSES = new Set<DocumentProcessingStatus>([
 ])
 
 interface BannerState {
-  type: 'success' | 'error'
+  type: 'success' | 'error' | 'warning'
   message: string
 }
 
@@ -107,10 +110,33 @@ function getStatusBadge(status: DocumentProcessingStatus): {
       return { label: 'Confirmed', variant: 'success' }
     case 'text_extracted':
       return { label: 'Text Extracted', variant: 'success' }
+    case 'not_syllabus':
+      return { label: 'Not a Syllabus', variant: 'warning' }
     case 'failed':
       return { label: 'Failed', variant: 'destructive' }
     default:
       return { label: status, variant: 'secondary' }
+  }
+}
+
+function getExtractionStageProgress(
+  status: DocumentProcessingStatus,
+): { step: number; total: number; label: string; percent: number } {
+  switch (status) {
+    case 'uploaded':
+      return { step: 1, total: 4, label: 'Uploading', percent: 15 }
+    case 'queued':
+      return { step: 1, total: 4, label: 'Queued — waiting to start', percent: 25 }
+    case 'converting':
+    case 'extracting_text':
+      return { step: 2, total: 4, label: 'Reading document', percent: 45 }
+    case 'ai_parsing':
+      return { step: 3, total: 4, label: 'Extracting topics with AI', percent: 70 }
+    case 'reconciling':
+    case 'auditing':
+      return { step: 4, total: 4, label: 'Finalizing', percent: 90 }
+    default:
+      return { step: 1, total: 4, label: 'Processing', percent: 30 }
   }
 }
 
@@ -274,7 +300,7 @@ export function DocumentsPage() {
       })
     } catch (err) {
       setBanner({
-        type: 'error',
+        type: err instanceof ApiError && err.status === 429 ? 'warning' : 'error',
         message: err instanceof Error ? err.message : 'Failed to upload document',
       })
     } finally {
@@ -343,7 +369,7 @@ export function DocumentsPage() {
       })
     } catch (err) {
       setBanner({
-        type: 'error',
+        type: err instanceof ApiError && err.status === 429 ? 'warning' : 'error',
         message: err instanceof Error ? err.message : 'Failed to retry document',
       })
     } finally {
@@ -400,7 +426,9 @@ export function DocumentsPage() {
           className={`flex items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-xs font-medium ${
             banner.type === 'success'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200'
-              : 'border-red-200 bg-red-50 text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200'
+              : banner.type === 'warning'
+                ? 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200'
+                : 'border-red-200 bg-red-50 text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200'
           }`}
         >
           <div className="flex items-center gap-2">
@@ -501,12 +529,15 @@ export function DocumentsPage() {
             {[1, 2, 3].map((item) => (
               <div key={item} className="flex items-center justify-between gap-4 px-5 py-4">
                 <div className="space-y-2">
-                  <div className="h-4 w-52 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
-                  <div className="h-3 w-36 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+                  <Skeleton className="h-4 w-52" />
+                  <Skeleton className="h-3 w-36" />
                 </div>
-                <div className="h-6 w-24 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" />
+                <Skeleton className="h-6 w-24 rounded-md" />
               </div>
             ))}
+            <div className="px-5 py-2">
+              <ColdStartNotice active={loading} />
+            </div>
           </div>
         ) : fetchError ? (
           <div className="p-5">
@@ -567,9 +598,43 @@ export function DocumentsPage() {
                         <span>Uploaded {formatTimestamp(doc.created_at)}</span>
                       </div>
 
+                      {isActive && (() => {
+                        const stage = getExtractionStageProgress(doc.processing_status)
+                        return (
+                          <div className="mt-2 max-w-md space-y-1.5">
+                            <div className="flex items-center justify-between gap-2 text-[11px] text-[#64748B] dark:text-slate-400">
+                              <span className="inline-flex items-center gap-1.5 font-medium text-[#0F172A] dark:text-slate-200">
+                                <span className="relative flex h-2 w-2">
+                                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-indigo-400 opacity-75" />
+                                  <span className="relative inline-flex h-2 w-2 rounded-full bg-indigo-500" />
+                                </span>
+                                {stage.label}
+                              </span>
+                              <span className="tabular-nums">
+                                Step {stage.step}/{stage.total}
+                              </span>
+                            </div>
+                            <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                              <div
+                                className="h-full rounded-full bg-[#0F172A] transition-[width] duration-500 ease-out dark:bg-slate-100"
+                                style={{ width: `${stage.percent}%` }}
+                              />
+                              <div className="sf-indeterminate-bar absolute inset-y-0 left-0 w-1/3 rounded-full bg-white/30 dark:bg-slate-900/30" />
+                            </div>
+                          </div>
+                        )
+                      })()}
+
                       {doc.processing_status === 'failed' && doc.error_message && (
                         <div className="mt-2 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
                           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                          <span className="break-words">{doc.error_message}</span>
+                        </div>
+                      )}
+
+                      {doc.processing_status === 'not_syllabus' && doc.error_message && (
+                        <div className="mt-2 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+                          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" strokeWidth={1.75} />
                           <span className="break-words">{doc.error_message}</span>
                         </div>
                       )}
@@ -604,14 +669,31 @@ export function DocumentsPage() {
                         Preview
                       </Button>
 
+                      {doc.processing_status === 'not_syllabus' && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={uploading || isBusy}
+                          onClick={() => fileInputRef.current?.click()}
+                        >
+                          <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          Upload Another
+                        </Button>
+                      )}
+
                       {doc.processing_status === 'failed' && (
                         <Button
                           variant="outline"
                           size="sm"
                           disabled={isBusy}
                           onClick={() => void handleRetry(doc)}
+                          className="min-w-[74px]"
                         >
-                          <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          {isBusy ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+                          ) : (
+                            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          )}
                           Retry
                         </Button>
                       )}
@@ -624,7 +706,11 @@ export function DocumentsPage() {
                         aria-label={`Delete ${doc.original_filename}`}
                         className="text-[#64748B] hover:text-red-600 dark:hover:text-red-400"
                       >
-                        <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+                        {isBusy ? (
+                          <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
+                        ) : (
+                          <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+                        )}
                       </Button>
                     </div>
                   </div>

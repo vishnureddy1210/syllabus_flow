@@ -28,6 +28,8 @@ import type { SearchTopicItem, SubjectProgressOut } from '../types/progress'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
+import { ColdStartNotice } from '../components/ui/ColdStartNotice'
+import { Skeleton } from '../components/ui/skeleton'
 import {
   Dialog,
   DialogContent,
@@ -691,13 +693,20 @@ export function StudyPlannerPage() {
         {/* Schedule Column */}
         <div className="space-y-4 lg:col-span-2">
           {loading ? (
-            <div className="space-y-3">
+            <div className="space-y-3" aria-busy="true" aria-label="Loading schedule">
               {[1, 2, 3].map((n) => (
                 <div
                   key={n}
-                  className="h-24 animate-pulse rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
-                />
+                  className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+                >
+                  <div className="flex items-center justify-between">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-4 w-16" />
+                  </div>
+                  <Skeleton className="h-10 w-full" />
+                </div>
               ))}
+              <ColdStartNotice active={loading} />
             </div>
           ) : (
             dateRange.days.map((day) => {

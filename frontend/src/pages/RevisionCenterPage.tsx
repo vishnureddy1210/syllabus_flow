@@ -23,6 +23,8 @@ import type { SearchTopicItem } from '../types/progress'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Card, CardContent } from '../components/ui/card'
+import { ColdStartNotice } from '../components/ui/ColdStartNotice'
+import { Skeleton } from '../components/ui/skeleton'
 import {
   Dialog,
   DialogContent,
@@ -345,13 +347,24 @@ export function RevisionCenterPage() {
 
       {/* Revision List */}
       {loading ? (
-        <div className="space-y-3">
+        <div className="space-y-3" aria-busy="true" aria-label="Loading revisions">
           {[1, 2, 3].map((n) => (
             <div
               key={n}
-              className="h-20 animate-pulse rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
-            />
+              className="flex items-center justify-between gap-4 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+            >
+              <div className="space-y-2 flex-1">
+                <Skeleton className="h-4 w-1/2" />
+                <Skeleton className="h-3 w-1/3" />
+              </div>
+              <div className="flex gap-1.5">
+                <Skeleton className="h-7 w-14" />
+                <Skeleton className="h-7 w-14" />
+                <Skeleton className="h-7 w-14" />
+              </div>
+            </div>
           ))}
+          <ColdStartNotice active={loading} />
         </div>
       ) : currentItems.length === 0 ? (
         <Card>

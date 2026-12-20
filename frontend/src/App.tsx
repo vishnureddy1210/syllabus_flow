@@ -4,6 +4,9 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { ThemeProvider } from './context/ThemeContext'
 import { AppLayout } from './layouts/AppLayout'
 
+const LandingPage = lazy(() =>
+  import('./pages/LandingPage').then((m) => ({ default: m.LandingPage })),
+)
 const DashboardPage = lazy(() =>
   import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
 )
@@ -28,9 +31,6 @@ const SyllabusReviewPage = lazy(() =>
 const SettingsPage = lazy(() =>
   import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 )
-const SharedSyllabusPage = lazy(() =>
-  import('./pages/SharedSyllabusPage').then((m) => ({ default: m.SharedSyllabusPage })),
-)
 
 function RouteFallback() {
   return (
@@ -49,16 +49,16 @@ function ProtectedApp() {
       <Show when="signed-in">
         <Suspense fallback={<RouteFallback />}>
           <Routes>
-            <Route path="/" element={<AppLayout />}>
-              <Route index element={<DashboardPage />} />
-              <Route path="syllabus" element={<MySyllabusPage />} />
-              <Route path="planner" element={<StudyPlannerPage />} />
-              <Route path="revisions" element={<RevisionCenterPage />} />
-              <Route path="analytics" element={<AnalyticsPage />} />
-              <Route path="documents" element={<DocumentsPage />} />
-              <Route path="documents/:documentId/review" element={<SyllabusReviewPage />} />
-              <Route path="settings" element={<SettingsPage />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
+            <Route element={<AppLayout />}>
+              <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/syllabus" element={<MySyllabusPage />} />
+              <Route path="/planner" element={<StudyPlannerPage />} />
+              <Route path="/revisions" element={<RevisionCenterPage />} />
+              <Route path="/analytics" element={<AnalyticsPage />} />
+              <Route path="/documents" element={<DocumentsPage />} />
+              <Route path="/documents/:documentId/review" element={<SyllabusReviewPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Route>
           </Routes>
         </Suspense>
@@ -111,11 +111,18 @@ export function App() {
               }
             />
             <Route
-              path="/share/:token"
+              path="/"
               element={
-                <Suspense fallback={<RouteFallback />}>
-                  <SharedSyllabusPage />
-                </Suspense>
+                <>
+                  <Show when="signed-in">
+                    <Navigate to="/dashboard" replace />
+                  </Show>
+                  <Show when="signed-out">
+                    <Suspense fallback={<RouteFallback />}>
+                      <LandingPage />
+                    </Suspense>
+                  </Show>
+                </>
               }
             />
             <Route path="/*" element={<ProtectedApp />} />

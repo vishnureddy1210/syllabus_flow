@@ -135,9 +135,9 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
           id: 'nav-dashboard',
           group: 'Navigation',
           label: 'Dashboard',
-          hint: '/',
+          hint: '/dashboard',
           icon: LayoutDashboard,
-          onSelect: () => closeAndRun(() => navigate('/')),
+          onSelect: () => closeAndRun(() => navigate('/dashboard')),
         },
         {
           id: 'nav-syllabus',
